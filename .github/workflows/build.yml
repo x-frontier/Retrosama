@@ -1,0 +1,35 @@
+name: Build Retrosama (Wii U)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitppc:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build .rpx and .wuhb
+        shell: bash
+        run: |
+          export DEVKITPRO=/opt/devkitpro
+          export DEVKITPPC=$DEVKITPRO/devkitPPC
+          python3 tools/make_meta.py
+          export PATH="$DEVKITPPC/bin:$DEVKITPRO/tools/bin:$PATH"
+          /opt/devkitpro/portlibs/wiiu/bin/powerpc-eabi-cmake -S . -B build \
+            -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/WiiU.cmake \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j"$(nproc)"
+          ls -lh build/retrosama.rpx build/retrosama.wuhb
+
+      - name: Upload Wii U build
+        uses: actions/upload-artifact@v4
+        with:
+          name: retrosama-wiiu
+          path: |
+            build/retrosama.wuhb
+            build/retrosama.rpx
+          if-no-files-found: error
